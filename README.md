@@ -13,11 +13,11 @@ plane plus the H.264/RTP video stream — enough to take the dash from
 ### Phase 1 — Testing & refinement
 - [x] Improve stream framerate beyond 4 fps
 - [x] Understand bike button controls & auxiliary messages (UDP/2002)
-- [ ] Pi software — auto-connect to Tripper WiFi & launch UI headlessly
+- [X] Pi software — auto-connect to Tripper WiFi & launch UI headlessly
 
 ### Phase 2 — Raspberry Pi as a standalone
-- [ ] Port Python script to Raspberry Pi Zero
-- [ ] Bluetooth GPX ingestion from phone before ride
+- [X] Port Python script to Raspberry Pi Zero
+- [X] Bluetooth GPX ingestion from phone before ride
 - [x] Custom navigation UI (turn-by-turn, 526×300) — **Qt UI now in `dash_ui/`**
 - [ ] Plug-and-play install (pre-flashed SD image)
 
