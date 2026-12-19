@@ -1,0 +1,150 @@
+name: Build
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-wheel:
+    name: Build Python Wheel
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip build twine
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          TAG=${GITHUB_REF#refs/tags/}
+          echo "version=${TAG#v}" >> $GITHUB_OUTPUT
+
+      - name: Update pyproject.toml version
+        run: |
+          sed -i "s/^version = \".*\"/version = \"${{ steps.version.outputs.version }}\"/" pyproject.toml
+
+      - name: Build wheel and sdist
+        run: |
+          python -m build
+
+      - name: Check distribution
+        run: |
+          twine check dist/*
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-dist
+          path: dist/
+          retention-days: 30
+
+  build-docker-pi:
+    name: Build Raspberry Pi Docker Image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          TAG=${GITHUB_REF#refs/tags/}
+          echo "version=${TAG#v}" >> $GITHUB_OUTPUT
+
+      - name: Build Docker image for Raspberry Pi (arm64)
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          platforms: linux/arm64
+          file: Dockerfile.pi
+          push: false
+          load: true
+          tags: |
+            better-dash:pi-arm64-${{ github.sha }}
+            better-dash:pi-arm64-${{ steps.version.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Test Docker image
+        run: |
+          docker run --rm --platform linux/arm64 better-dash:pi-arm64-${{ github.sha }} \
+            python -c "import dash_ui.qt_renderer; print('Qt renderer imports OK')"
+
+      - name: Save Docker image as artifact
+        run: |
+          docker save better-dash:pi-arm64-${{ github.sha }} | gzip > better-dash-pi-arm64.tar.gz
+
+      - name: Upload Docker image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-image-pi-arm64
+          path: better-dash-pi-arm64.tar.gz
+          retention-days: 30
+
+  build-docker-amd64:
+    name: Build AMD64 Docker Image (for testing)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          TAG=${GITHUB_REF#refs/tags/}
+          echo "version=${TAG#v}" >> $GITHUB_OUTPUT
+
+      - name: Build Docker image for AMD64
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          platforms: linux/amd64
+          file: Dockerfile
+          push: false
+          load: true
+          tags: |
+            better-dash:amd64-${{ github.sha }}
+            better-dash:amd64-${{ steps.version.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Test Docker image
+        run: |
+          docker run --rm better-dash:amd64-${{ github.sha }} \
+            python -c "import dash_ui.qt_renderer; print('Qt renderer imports OK')"
+
+      - name: Save Docker image as artifact
+        run: |
+          docker save better-dash:amd64-${{ github.sha }} | gzip > better-dash-amd64.tar.gz
+
+      - name: Upload Docker image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-image-amd64
+          path: better-dash-amd64.tar.gz
+          retention-days: 30

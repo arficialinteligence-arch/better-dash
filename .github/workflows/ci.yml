@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  lint-and-test:
+    name: Lint & Test (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.11', '3.12', '3.13']
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libxcb-cursor0 libxkbcommon-x11-0 libgl1
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .[dev,qt,pygame]
+          # Install gps deps separately since they're optional
+          pip install pyserial pynmea2
+
+      - name: Run Ruff (linting)
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Run MyPy (type checking)
+        run: |
+          mypy --ignore-missing-imports tripper_app_like_nav.py dash_ui/
+
+      - name: Verify imports work
+        run: |
+          python -c "
+          import tripper_app_like_nav
+          import dash_ui
+          import dash_ui.renderer
+          import dash_ui.encoder
+          import dash_ui.rtp
+          import dash_ui.stream
+          import dash_ui.gpx
+          import dash_ui.tiles
+          import dash_ui.bike_link
+          import dash_ui.map_view
+          import dash_ui.qt_renderer
+          import dash_ui.pygame_renderer
+          print('All imports successful')
+          "
+
+      - name: Syntax check all Python files
+        run: |
+          python -m py_compile tripper_app_like_nav.py
+          python -m py_compile dash_ui/*.py
+
+      - name: Test CLI help (dry run)
+        run: |
+          python tripper_app_like_nav.py --help
+          python -m dash_ui.prototype --help
+          python -m dash_ui.qt_prototype --help
+          python -m dash_ui.local_test --help
+          python -m dash_ui.qt_local_test --help
+          python -m dash_ui.download_tiles --help
+
+      - name: Test Qt renderer headless (offscreen)
+        run: |
+          QT_QPA_PLATFORM=offscreen python -c "
+          import dash_ui.qt_renderer
+          renderer = dash_ui.qt_renderer.QtRenderer()
+          frame = renderer.render_frame()
+          print(f'Rendered frame: {len(frame)} bytes ({renderer.width}x{renderer.height})')
+          assert len(frame) == renderer.width * renderer.height * 3
+          print('Qt headless render OK')
+          "
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+  check-requirements:
+    name: Check Requirements
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check for outdated packages
+        run: |
+          pip install pip-outdated
+          pip list --outdated --format=freeze
+
+      - name: Verify requirements.txt has no conflicts
+        run: |
+          pip install pip-tools
+          pip-compile --dry-run requirements.txt

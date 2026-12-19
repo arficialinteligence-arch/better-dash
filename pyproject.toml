@@ -1,0 +1,79 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "better-dash"
+version = "0.1.0"
+description = "Alternative navigation app for Royal Enfield Tripper TFT screen"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "OpenMotoDash Contributors"}]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+requires-python = ">=3.10"
+dependencies = [
+    "cryptography>=41.0",
+]
+optional-dependencies = {
+    "pygame" = ["pygame-ce>=2.5"],
+    "qt" = ["PySide6>=6.6"],
+    "gps" = ["pyserial>=3.5", "pynmea2>=1.19"],
+    "dev" = ["ruff", "mypy", "pytest", "pip-tools"],
+}
+[project.scripts]
+better-dash = "tripper_app_like_nav:main"
+better-dash-qt = "dash_ui.qt_prototype:main"
+better-dash-qt-test = "dash_ui.qt_local_test:main"
+better-dash-pygame = "dash_ui.prototype:main"
+better-dash-pygame-test = "dash_ui.local_test:main"
+download-tiles = "dash_ui.download_tiles:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["dash_ui*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+]
+ignore = [
+    "E501",  # line too long (handled by formatter)
+    "B008",  # do not perform function calls in argument defaults
+]
+per-file-ignores = {
+    "dash_ui/qt_renderer.py": ["UP037"],  # allow typing.Sequence for compatibility
+}
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = true
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false
+ignore_missing_imports = true
+namespace_packages = true
+
+[[tool.mypy.overrides]]
+module = "dash_ui.*"
+ignore_missing_imports = true
